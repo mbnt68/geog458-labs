@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Seattle Street Parking Availability</title>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.32.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.32.0/mapbox-gl.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {margin: 0; padding: 0; font-family: Helvetica, Courier;}
+        .title-container {background-color: #639fB6;color: white;padding: 15px 25px;text-align: left;}
+        .title-container h1 {margin: 0; font-family: Courier; font-size: 36px;font-weight: 600; color: #002244}
+        .title-container p {margin: 8px 0 0; font-family: Helvetica; font-size: 16px; max-width: 125ch; color: #002244}
+        #map-panel {position: relative; width: 100%; height: 90vh;}
+        #map {position: absolute; inset: 0;}
+        #panel {position: absolute; top: 20px; left: 20px; width: 150px; padding: 10px; background-color: #639fB6;color: white; border-radius: 15px;}
+        #panel label {display: block; margin-bottom: 10px;font-size: 14px;font-weight: bold; color: #002244}
+        #parking-time {width: 100%; padding: 11px;border-radius: 6px; font-size: 14px; cursor: pointer; color:}
+        .legend h3 {font-size: 14px; margin: 0 0 10px; color: #002244}
+        .legend-item {display: flex; align-items: center;margin-bottom: 8px;font-size: 13px; color: #002244}
+        .legend-line {width: 40px;height: 7px;background-color: #96d8d8;margin-right: 9px;border-radius: 3px; color:}
+         #district-panel h3 {font-size: 14px;font-weight: bold; color: #002244}
+         #district-panel label {display: block;margin-bottom: 10px;font-size: 12px;font-weight: bold; color: #002244}
+         #district-select {width: 100%; padding: 11px; border-radius: 6px;font-size: 14px;cursor: pointer;}
+         .district-legend {margin-top: 15px;border-top: 2px solid #002244; color: #002244}
+         .district-legend h4 {font-size: 15px; color: #002244}
+         .district-legend-item {display: flex;align-items: center;margin-bottom: 8px; font-size: 12px; color: #002244}
+         .district-color {width: 20px; height: 14px; margin-right: 10px; border-radius: 3px;}
+         .district-1 { background-color: #3498db;}
+         .district-2 { background-color: #e67e22;}
+         .district-3 { background-color: #9b59b6;}
+         .district-4 { background-color: #2ecc71;}
+         .district-5 { background-color: #f1c40f;}
+         .district-6 { background-color: #e74c3c;}
+         .district-7 { background-color: #1abc9c;}
+         .layer-controls {margin-top: 18px;padding-top: 12px;border-top: 2px solid #002244; color: #002244}
+         .layer-controls h3 {font-size: 15px; margin-top: 7px; margin-bottom: 16px;}
+         .layer-option {display: flex !important;align-items: center;gap: 12px !important;font-size: 12px; font-weight: normal !important; cursor: pointer;}
+         .layer-option input { width: 16px; height: 18px; accent-color: #00d4ff; cursor: pointer;}
+        .mapboxgl-popup-content {padding: 15px; border-radius: 8px; font-family: Helvetica; min-width: 220px; background-color: #fffbe7;}
+        .mapboxgl-popup-content h3 {margin: 0 0 10px; text-align: center; font-size: 20px; color: #001425;}
+        .mapboxgl-popup-content p {margin: 7px 0; text-align: center; font-size: 16px;line-height: 1.4; color: #001425;}
+         #chart-section {
+            background-color: #f4f7f8;
+            padding: 30px 40px;
+         }
+
+         #chart-section h2 {
+            font-family: Courier;
+            font-size: 26px;
+            color: #002244;
+            margin-bottom: 25px;
+         }
+
+         .charts-container {
+            display: flex;
+            gap: 30px;
+            justify-content: space-between;
+            align-items: stretch;
+         }
+
+         .chart-box {
+            flex: 1;
+            min-width: 0;
+            padding: 20px;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 34, 68, 0.12);
+         }
+
+         .chart-box h3 {
+            font-family: Helvetica;
+            font-size: 17px;
+            color: #002244;
+            text-align: center;
+            margin-bottom: 15px;
+         }
+
+         .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 350px;
+         }
+        @media screen and (max-width: 600px) {
+            .title-container {
+                padding: 15px;
+            }
+            .title-container h1 {
+                font-size: 19px;
+            }
+            #map-panel {
+                height: 88vh;
+                min-height: 400px;
+            }
+            #panel {
+                top: 12px;
+                left: 12px;
+                width: 260px;
+                padding: 13px;
+            }
+            #district-panel {
+               top: 230px;
+               right: 12px;
+               width: 220px;
+               padding: 13px;
+            }
+                .charts-container {
+                  flex-direction: column;
+               }
+
+               #chart-section {
+                  padding: 20px 15px;
+               }
+
+               #chart-section h2 {
+                  font-size: 21px;
+               }
+
+               .chart-wrapper {
+                  height: 300px;
+               }
+            }
+    </style>
+</head>
+<body>
+    <header class="title-container">
+        <h1>Seattle Street Parking Restrictions</h1>
+        <p>This map contains street parking that is restricted by certain hours and their corresponding districts they fall under. Meaning that
+         vehicles are not allowed to stop or park during certain hours.
+         Click on each highlighted street parking to find out more information about them. You can also click on each highlighted district to
+         find out their names and what street parking they contain.</p>
+    </header>
+    <main id="map-panel">
+        <div id="map"></div>
+        <div id="panel">
+            <label for="parking-time">Select Parking Restriction Schedule</label>
+            <select id="parking-time">
+                <option value="ALL">All Restrictions</option>
+                <option value="PK-L">7–9 AM & 4–6 PM</option>
+                <option value="PKAM-L">7–9 AM</option>
+                <option value="PKPM-L">4–6 PM</option>
+                <option value="PK-EE">6–9 AM & 3–7 PM</option>
+                <option value="PKPMBE">3–7 PM</option>
+                <option value="PKAM-E">6–9 AM</option>
+                <option value="PK-E">6–9 AM & 3–6 PM</option>
+                <option value="PKPM-E">3–6 PM</option>
+                <option value="PK-LE">7–9 AM & 3–7 PM</option>
+            </select>
+            <select id="district-select">
+               <option value="ALL">All Districts</option>
+               <option value="1">District 1</option>
+               <option value="2">District 2</option>
+               <option value="3">District 3</option>
+               <option value="4">District 4</option>
+               <option value="5">District 5</option>
+               <option value="6">District 6</option>
+               <option value="7">District 7</option>
+            </select>
+            <div class="layer-controls">
+               <h3>Map Layers</h3>
+               <label class="layer-option"><input type="checkbox" id="parking-toggle" checked>Parking Restrictions</label>
+               <label class="layer-option"><input type="checkbox" id="district-toggle" checked>Council Districts</label>
+            </div>
+            <div class="legend">
+                <h3>Map Legend</h3>
+                <div class="legend-item"><span class="legend-line"></span>Active Parking Restrictions</div>
+            </div>
+            <div class="district-legend">
+            <h3>Council Districts</h3>
+            <div class="district-legend-item"><span class="district-color district-1"></span>District 1</div>
+            <div class="district-legend-item"><span class="district-color district-2"></span>District 2</div>
+            <div class="district-legend-item"><span class="district-color district-3"></span>District 3</div>
+            <div class="district-legend-item"><span class="district-color district-4"></span>District 4</div>
+            <div class="district-legend-item"><span class="district-color district-5"></span>District 5</div>
+            <div class="district-legend-item"><span class="district-color district-6"></span>District 6</div>
+            <div class="district-legend-item"><span class="district-color district-7"></span>District 7</div>
+            </div>
+        </div>
+    </main>
+      <section id="chart-section">
+         <h2>Seattle Parking Restriction Statistics</h2>
+         <div class="charts-container">
+            <div class="chart-box">
+                  <h3>Parking Restrictions by District</h3>
+                  <div class="chart-wrapper">
+                     <canvas id="district-chart"></canvas>
+                  </div>
+            </div>
+            <div class="chart-box">
+                  <h3>Parking Restrictions by Schedule</h3>
+                  <div class="chart-wrapper">
+                     <canvas id="schedule-chart"></canvas>
+                  </div>
+            </div>
+         </div>
+      </section>
+    <script>
+        mapboxgl.accessToken = 'pk.eyJ1IjoibWJudDY4IiwiYSI6ImNtdXd2eGVqZjAwM2QzNHEwcjlsaHpmcngifQ.OkO7lFPf7XsTQC4krb6vGQ';
+        const mymap = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/navigation-night-v1',
+            attributionControl: false,
+            pitch: 45,
+            bearing: 0,
+            antialias: true,
+            center: [-122.3321, 47.6062],
+            zoom: 12
+        });
+        mymap.addControl(new mapboxgl.NavigationControl(), 'top-right');
+        mymap.addControl(new mapboxgl.FullscreenControl(), 'top-right');
+        mymap.addControl(new mapboxgl.AttributionControl({customAttribution: ['Map design by Meggie Tran', 
+         '<a href="https://data-seattlecitygis.opendata.arcgis.com/datasets/19f041b427604175810c0f294e77dfdf/explore?location=47.583643%2C-122.429344%2C12">Street Parking Data: Seattle GeoData</a>',
+         '<a href="https://github.com/seattleio/seattle-boundaries-data/tree/master">Seattle District Data: Seattle Boundaries Data @ Github</a>']}));
+
+        mymap.on('load', function () {
+            mymap.addLayer({
+               id: '3d-buildings',
+               source: 'composite',
+               'source-layer': 'building',
+               filter: ['==', ['get', 'extrude'], 'true'],
+               type: 'fill-extrusion',
+               minzoom: 14,
+
+               paint: {
+                  'fill-extrusion-color': '#639fb6',
+
+                  'fill-extrusion-height': [
+                        'interpolate',
+                        ['linear'],
+                        ['zoom'],
+                        14, 0,
+                        15, ['get', 'height']
+                  ],
+
+                  'fill-extrusion-base': [
+                        'case',
+                        ['>=', ['get', 'zoom'], 15],
+                        ['get', 'min_height'],
+                        0
+                  ],
+
+                  'fill-extrusion-opacity': 0.85
+               }
+            });
+            mymap.addSource('council-districts', {
+               type: 'geojson',
+               data: './city-council-districts.geojson',
+               generateId: true
+            });
+            mymap.addSource('parking-restrictions', {
+               type: 'geojson',
+               data: './seattle-parking.geojson',
+               generateId: true
+            });
+            mymap.addLayer({
+               id: 'district-fill',
+               type: 'fill',
+               source: 'council-districts',
+               layout: {
+                  visibility: 'visible'
+               },
+               paint: {
+                  'fill-color': [
+                        'match',
+                        ['get', 'district'],
+                        1, '#3498db',
+                        2, '#e67e22',
+                        3, '#9b59b6',
+                        4, '#2ecc71',
+                        5, '#f1c40f',
+                        6, '#e74c3c',
+                        7, '#1abc9c',
+                        '#526579'
+                  ],
+                  'fill-opacity': [
+                     'case',
+                     ['boolean', ['feature-state', 'hover'], false],
+                     0.50,
+                     0.20
+                  ]
+               }
+            });
+            mymap.addLayer({
+               id: 'district-outline',
+               type: 'line',
+               source: 'council-districts',
+               layout: {
+                  visibility: 'visible'
+               },
+               paint: {
+                  'line-color': [
+                     'case',
+                     ['boolean', ['feature-state', 'hover'], false],
+                     '#69be28',
+                     '#69be28'
+                  ],
+                  'line-width': [
+                     'case',
+                     ['boolean', ['feature-state', 'hover'], false],
+                     5,
+                     2
+                  ],
+                  'line-blur': [
+                     'case',
+                     ['boolean', ['feature-state', 'hover'], false],
+                     2,
+                     0
+                  ],
+                  'line-opacity': 1
+               }
+            });
+            mymap.addLayer({
+               id: 'parking-lines',
+               type: 'line',
+               source: 'parking-restrictions',
+               filter: [
+                  '==',
+                  ['get', 'CURRENT_STATUS'],
+                  'INSVC'
+               ],
+               layout: {
+                  visibility: 'visible'
+               },
+               paint: {
+                  'line-color': [
+                     'case',
+                     ['boolean', ['feature-state', 'hover'], false],
+                     '#c8102e',
+                     '#96d8d8'
+                  ],
+                  'line-width': [
+                     'case',
+                     ['boolean', ['feature-state', 'hover'], false],
+                     6,
+                     3
+                  ],
+                  'line-blur': [
+                     'case',
+                     ['boolean', ['feature-state', 'hover'], false],
+                     1,
+                     0
+                  ],
+                  'line-opacity': 1
+               }
+            });
+            const parkingDropdown = document.getElementById('parking-time');
+            const districtDropdown = document.getElementById('district-select');
+            const parkingToggle = document.getElementById('parking-toggle');
+            const districtToggle = document.getElementById('district-toggle');
+            function updateMapFilters() {
+               const selectedParking = parkingDropdown.value;
+               const selectedDistrict = districtDropdown.value;
+               const parkingFilters = [
+                  ['==', ['get', 'CURRENT_STATUS'], 'INSVC']
+               ];
+               if (selectedParking !== 'ALL') {
+                  parkingFilters.push([
+                        '==',
+                        ['get', 'PKHRCODE'],
+                        selectedParking
+                  ]);
+               }
+               mymap.setFilter('parking-lines', [
+                  'all',
+                  ...parkingFilters
+               ]);
+               if (selectedDistrict === 'ALL') {
+                  mymap.setFilter('district-fill', null);
+                  mymap.setFilter('district-outline', null);
+               } else {
+                  const districtFilter = [
+                        '==',
+                        ['get', 'district'],
+                        Number(selectedDistrict)
+                  ];
+                  mymap.setFilter('district-fill', districtFilter);
+                  mymap.setFilter('district-outline', districtFilter);
+               }
+            }
+            parkingToggle.addEventListener('change', function () {
+               mymap.setLayoutProperty(
+                     'parking-lines',
+                     'visibility',
+                     this.checked ? 'visible' : 'none'
+               );
+            });
+            districtToggle.addEventListener('change', function () {
+               const visibility = this.checked ? 'visible' : 'none';
+               mymap.setLayoutProperty(
+                     'district-fill',
+                     'visibility',
+                     visibility
+               );
+               mymap.setLayoutProperty(
+                     'district-outline',
+                     'visibility',
+                     visibility
+               );
+            });
+            parkingDropdown.addEventListener('change', updateMapFilters);
+            districtDropdown.addEventListener('change', updateMapFilters);
+            updateMapFilters();
+            let hoveredParkingId = null;
+            mymap.on('mousemove', 'parking-lines', function (e) {
+               mymap.getCanvas().style.cursor = 'pointer';
+               if (!e.features.length) return;
+               const featureId = e.features[0].id;
+               if (featureId === undefined) return;
+               if (hoveredParkingId !== null &&
+                  hoveredParkingId !== featureId) {
+                  mymap.setFeatureState(
+                        {
+                           source: 'parking-restrictions',
+                           id: hoveredParkingId
+                        },
+                        { hover: false }
+                  );
+               }
+               hoveredParkingId = featureId;
+               mymap.setFeatureState(
+                  {
+                        source: 'parking-restrictions',
+                        id: hoveredParkingId
+                  },
+                  { hover: true }
+               );
+            });
+            mymap.on('mouseleave', 'parking-lines', function () {
+               mymap.getCanvas().style.cursor = '';
+               if (hoveredParkingId !== null) {
+                  mymap.setFeatureState(
+                        {
+                           source: 'parking-restrictions',
+                           id: hoveredParkingId
+                        },
+                        { hover: false }
+                  );
+               }
+               hoveredParkingId = null;
+            });
+            let hoveredDistrictId = null;
+            let districtPopup = new mapboxgl.Popup({
+               closeButton: false,
+               closeOnClick: false
+            });
+            mymap.on('mouseenter', 'district-fill', function (e) {
+               mymap.getCanvas().style.cursor = 'pointer';
+            });
+            mymap.on('mousemove', 'district-fill', function (e) {
+               if (!e.features.length) return;
+               const feature = e.features[0];
+               const featureId = feature.id;
+               if (hoveredDistrictId !== featureId) {
+                  if (hoveredDistrictId !== null) {
+                        mymap.setFeatureState(
+                           {
+                              source: 'council-districts',
+                              id: hoveredDistrictId
+                           },
+                           { hover: false }
+                        );
+                  }
+                  hoveredDistrictId = featureId;
+                  if (featureId !== undefined) {
+                        mymap.setFeatureState(
+                           {
+                              source: 'council-districts',
+                              id: featureId
+                           },
+                           { hover: true }
+                        );
+                     }
+                  districtPopup.setHTML(`
+                        <div>
+                           <h3>Seattle Council District</h3>
+                           <p>
+                              <strong>District:</strong>
+                              ${feature.properties.district}
+                           </p>
+                        </div>
+                  `);
+               }
+               districtPopup
+                  .setLngLat(e.lngLat)
+                  .addTo(mymap);
+            });
+            mymap.on('mouseleave', 'district-fill', function () {
+               mymap.getCanvas().style.cursor = '';
+               if (hoveredDistrictId !== null) {
+                  mymap.setFeatureState(
+                        {
+                           source: 'council-districts',
+                           id: hoveredDistrictId
+                        },
+                        { hover: false }
+                  );
+               }
+               hoveredDistrictId = null;
+               districtPopup.remove();
+            });
+            mymap.on('click', 'parking-lines', function (event) {
+                const feature = event.features[0].properties;
+                new mapboxgl.Popup()
+                    .setLngLat(event.lngLat)
+                    .setHTML(`
+                    <div>
+                        <h3>Seattle Parking Restrictions</h3>
+                        <p><strong>Restricted Hours:</strong><br>${feature.PKHRDESC || 'Not available'}</p>
+                        <p><strong>Restriction Code:</strong><br>${feature.PKHRCODE || 'Not available'}</p>
+                        <p><strong>Street Side:</strong><br>${feature.SIDE || 'Not available'}</p>
+                        <p><strong>Current Status:</strong><br>${feature.CURRENT_STATUS || 'Not available'}</p>
+                        <p><strong>Primary Council District:</strong><br>${feature.PRIMARYDISTRICTCD || 'Not available'}</p>
+                        <p><strong>Secondary Council District:</strong><br>${feature.SECONDARYDISTRICTCD?.trim()|| 'None'}</p>
+                        <p><strong>District Override:</strong><br>${feature.OVERRIDEYN || 'Not available'}</p>
+                    </div>
+                `)
+                    .addTo(mymap);
+            });
+        });
+        mymap.on('error', function (e) {
+            console.error('Mapbox error:', e.error);
+        });
+         fetch('./seattle-parking.geojson')
+            .then(response => {
+               if (!response.ok) {
+                     throw new Error('Unable to load parking data');
+               }
+               return response.json();
+            })
+            .then(data => {
+               const districtCounts = {
+                     1: 0, 2: 0, 3: 0, 4: 0,
+                     5: 0, 6: 0, 7: 0
+               };
+               const scheduleCounts = {};
+               data.features.forEach(feature => {
+                     const properties = feature.properties;
+                     if (properties.CURRENT_STATUS !== 'INSVC') {
+                        return;
+                     }
+                     const districtMatch =
+                        properties.PRIMARYDISTRICTCD?.match(/\d+/);
+                     if (districtMatch) {
+                        const district = Number(districtMatch[0]);
+                        if (districtCounts[district] !== undefined) {
+                           districtCounts[district]++;
+                        }
+                     }
+                     const schedule = properties.PKHRDESC || 'Unknown';
+                     scheduleCounts[schedule] =
+                        (scheduleCounts[schedule] || 0) + 1;
+               });
+               console.log('District counts:', districtCounts);
+               console.log('Schedule counts:', scheduleCounts);
+               const districtCtx =
+                     document.getElementById('district-chart');
+               new Chart(districtCtx, {
+                     type: 'bar',
+                     data: {
+                        labels: [
+                           'District 1',
+                           'District 2',
+                           'District 3',
+                           'District 4',
+                           'District 5',
+                           'District 6',
+                           'District 7'
+                        ],
+                        datasets: [{
+                           label: 'Parking Restrictions',
+                           data: Object.values(districtCounts),
+                           backgroundColor: [
+                                 '#3498db',
+                                 '#e67e22',
+                                 '#9b59b6',
+                                 '#2ecc71',
+                                 '#f1c40f',
+                                 '#e74c3c',
+                                 '#1abc9c'
+                           ],
+                           borderColor: '#002244',
+                           borderWidth: 1,
+                           borderRadius: 5
+                        }]
+                     },
+                     options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                           legend: {
+                                 display: false
+                           },
+                           tooltip: {
+                                 callbacks: {
+                                    label: function(context) {
+                                       return context.parsed.y +
+                                             ' parking restrictions';
+                                    }
+                                 }
+                           }
+                        },
+                        scales: {
+                           y: {
+                                 beginAtZero: true,
+                                 title: {
+                                    display: true,
+                                    text: 'Number of Restrictions'
+                                 },
+                                 ticks: {
+                                    precision: 0
+                                 }
+                           }
+                        }
+                     }
+               });
+               const scheduleCtx =
+                     document.getElementById('schedule-chart');
+               const sortedSchedules = Object.entries(scheduleCounts)
+                     .sort((a, b) => b[1] - a[1]);
+               new Chart(scheduleCtx, {
+                     type: 'bar',
+                     data: {
+                        labels: sortedSchedules.map(item => item[0]),
+                        datasets: [{
+                           label: 'Parking Restrictions',
+                           data: sortedSchedules.map(item => item[1]),
+                           backgroundColor: '#96d8d8',
+                           borderColor: '#002244',
+                           borderWidth: 1,
+                           borderRadius: 5
+                        }]
+                     },
+                     options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                           legend: {
+                                 display: false
+                           },
+                           tooltip: {
+                                 callbacks: {
+                                    label: function(context) {
+                                       return context.parsed.y +
+                                             ' parking restrictions';
+                                    }
+                                 }
+                           }
+                        },
+                        scales: {
+                           y: {
+                                 beginAtZero: true,
+                                 title: {
+                                    display: true,
+                                    text: 'Number of Restrictions'
+                                 },
+                                 ticks: {
+                                    precision: 0
+                                 }
+                           },
+                           x: {
+                                 ticks: {
+                                    maxRotation: 45,
+                                    minRotation: 0
+                                 }
+                           }
+                        }
+                     }
+               });
+            })
+            .catch(error => {
+               console.error('Chart error:', error);
+            });
+    </script>
+</body>
+</html>
